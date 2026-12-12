@@ -1,0 +1,60 @@
+{
+  "baseline": {
+    "strict": {
+      "json_valide": 0.14285714285714285,
+      "schema_conforme": 0.14285714285714285,
+      "exact": 0.14285714285714285,
+      "accuracy_category": 0.14285714285714285,
+      "f1_macro_category": 0.14285714285714285,
+      "accuracy_priorite": 0.14285714285714285,
+      "f1_macro_priorite": 0.2222222222222222,
+      "accuracy_bloquant": 0.14285714285714285,
+      "f1_macro_bloquant": 0.14285714285714285
+    },
+    "predictions_sha256": "e4d82f10922b3766e80bebdc0f60995fba2d775683739c4bd49220dd460bd68a",
+    "tolerant": {
+      "nombre": 7,
+      "comptes": {
+        "objet_extrait": 5,
+        "schema_apres_extraction": 4,
+        "exact_strict": 1,
+        "exact_apres_extraction": 2,
+        "exact_semantique": 2
+      },
+      "champs_semantiques": {
+        "category": 4,
+        "priorite": 2,
+        "bloquant": 4
+      }
+    }
+  },
+  "finetuned": {
+    "strict": {
+      "json_valide": 1.0,
+      "schema_conforme": 1.0,
+      "exact": 0.8571428571428571,
+      "accuracy_category": 1.0,
+      "f1_macro_category": 1.0,
+      "accuracy_priorite": 1.0,
+      "f1_macro_priorite": 1.0,
+      "accuracy_bloquant": 0.8571428571428571,
+      "f1_macro_bloquant": 0.7878787878787878
+    },
+    "predictions_sha256": "71e9bb5df3630a4e7f8c73fccf6f19c0d7babf968b4ef68b95074f94f53a5551",
+    "tolerant": {
+      "nombre": 7,
+      "comptes": {
+        "objet_extrait": 7,
+        "schema_apres_extraction": 7,
+        "exact_strict": 6,
+        "exact_apres_extraction": 6,
+        "exact_semantique": 6
+      },
+      "champs_semantiques": {
+        "category": 7,
+        "priorite": 7,
+        "bloquant": 6
+      }
+    }
+  }
+}

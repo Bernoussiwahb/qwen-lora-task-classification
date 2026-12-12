@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import unicodedata
 from pathlib import Path
 
@@ -18,7 +19,14 @@ INVALIDE = "<invalide>"
 
 
 def empreinte(chemin):
-    return hashlib.sha256(Path(chemin).read_bytes()).hexdigest()
+    with Path(chemin).open("rb") as fichier:
+        return hashlib.file_digest(fichier, "sha256").hexdigest()
+
+
+def inventaire_modele(dossier):
+    return {fichier.relative_to(dossier).as_posix(): {
+        "octets": fichier.stat().st_size, "sha256": empreinte(fichier),
+    } for fichier in sorted(Path(dossier).rglob("*")) if fichier.is_file()}
 
 
 def description_normalisee(texte):
@@ -64,6 +72,39 @@ def examiner(reponse):
         "schema_conforme": schema_conforme,
         "prediction": objet if schema_conforme else None,
     }
+
+
+def extraire_objet(reponse):
+    """Accepte un seul document JSON, éventuellement dans un bloc Markdown complet."""
+    bloc = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```",
+                        reponse.strip(), flags=re.IGNORECASE | re.DOTALL)
+    try:
+        objet = lire_json(bloc[1] if bloc else reponse)
+    except ValueError:
+        return None
+    return objet if isinstance(objet, dict) else None
+
+
+def evaluation_tolerante(predictions):
+    """Sépare les trois valeurs métier du respect exact du schéma."""
+    compteurs = dict(objet_extrait=0, schema_apres_extraction=0, exact_strict=0,
+                     exact_apres_extraction=0, exact_semantique=0)
+    semantique = dict.fromkeys(CLASSES, 0)
+    for ligne in predictions:
+        objet = extraire_objet(ligne["reponse_brute"])
+        attendu = ligne["attendu"]
+        compteurs["exact_strict"] += ligne["exact"]
+        if objet is None:
+            continue
+        compteurs["objet_extrait"] += 1
+        compteurs["schema_apres_extraction"] += conforme(objet)
+        compteurs["exact_apres_extraction"] += conforme(objet) and objet == attendu
+        champs = {cle: type(objet.get(cle)) is type(valeur) and objet.get(cle) == valeur
+                  for cle, valeur in attendu.items()}
+        compteurs["exact_semantique"] += all(champs.values())
+        for cle in CLASSES:
+            semantique[cle] += champs[cle]
+    return {"nombre": len(predictions), "comptes": compteurs, "champs_semantiques": semantique}
 
 
 def lire_donnees(chemin, afficher_anomalies=False):
@@ -122,13 +163,25 @@ def charger_tokenizer(source=MODELE):
     return tokenizer
 
 
-def charger_modele(source=MODELE):
+def bf16_natif():
+    import torch
+
+    if not torch.cuda.is_available():
+        return False
+    try:
+        return torch.cuda.is_bf16_supported(including_emulation=False)
+    except TypeError:
+        return torch.version.cuda is not None and torch.cuda.get_device_capability()[0] >= 8
+
+
+def charger_modele(source=MODELE, precision=None):
     import torch
     from transformers import AutoModelForCausalLM
 
     if not torch.cuda.is_available():
         raise RuntimeError("Activer un runtime GPU CUDA dans Colab.")
-    precision = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    if precision is None:
+        precision = torch.bfloat16 if bf16_natif() else torch.float16
     options = {"revision": REVISION} if source == MODELE else {"local_files_only": True}
     modele = AutoModelForCausalLM.from_pretrained(
         source, torch_dtype=precision, use_safetensors=True, **options
@@ -136,18 +189,28 @@ def charger_modele(source=MODELE):
     return modele.eval()
 
 
-def predire(modele, tokenizer, prompt):
-    import torch
+def encoder_prompt(tokenizer, prompt, appareil):
+    texte = tokenizer.apply_chat_template(prompt, tokenize=False, add_generation_prompt=True)
+    return tokenizer(texte, return_tensors="pt", add_special_tokens=False).to(appareil)
+
+
+def config_generation(tokenizer):
     from transformers import GenerationConfig
 
-    texte = tokenizer.apply_chat_template(prompt, tokenize=False, add_generation_prompt=True)
-    entree = tokenizer(texte, return_tensors="pt", add_special_tokens=False).to(modele.device)
-    configuration = GenerationConfig(
+    return GenerationConfig(
         **GENERATION, eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id
     )
+def generer_tokens(modele, tokenizer, entree):
+    import torch
+
     with torch.inference_mode():
-        sortie = modele.generate(**entree, generation_config=configuration)
-    nouveaux_tokens = sortie[0, entree["input_ids"].shape[1]:]
+        sortie = modele.generate(**entree, generation_config=config_generation(tokenizer))
+    return sortie[0, entree["input_ids"].shape[1]:].tolist()
+
+
+def predire(modele, tokenizer, prompt):
+    entree = encoder_prompt(tokenizer, prompt, modele.device)
+    nouveaux_tokens = generer_tokens(modele, tokenizer, entree)
     return tokenizer.decode(nouveaux_tokens, skip_special_tokens=True).strip()
 
 
