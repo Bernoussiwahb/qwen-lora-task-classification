@@ -31,6 +31,10 @@ Les données contiennent 24 exemples d'entraînement et 7 de validation, sans de
 14. **Pourquoi ajouter le F1 macro ?** Chaque classe observée en validation pèse autant dans la moyenne des F1. Un modèle qui favorise uniquement une classe majoritaire est pénalisé.
 15. **Pourquoi vérifier la fusion ?** Le modèle fusionné doit fonctionner à partir de son propre dossier. En précision réduite, les arrondis peuvent modifier certaines générations.
 
+Pour expliquer le diagnostic, comparer d'abord LoRA et la fusion en mémoire à précision identique, puis comparer la fusion en mémoire et après rechargement. Les logits se comparent sur le même préfixe. Dès que deux générations choisissent un token différent, leurs préfixes divergent. Le journal a aussi montré que Transformers réactivait l'échantillonnage après rechargement. Le code force désormais le décodage glouton. L'extraction des balises Markdown donne 2/7 pour la base et 6/7 pour LoRA en Exact Match, contre 1/7 et 6/7 en sortie stricte.
+
+**Résultat à présenter.** En FP32, les logits de la fusion en mémoire et après rechargement sont identiques sur les 90 préfixes sondés. En imposant la même génération aux mêmes poids, LoRA et le modèle relu donnent les mêmes tokens sur 18 entrées sur 18. La fusion en mémoire en BF16 donne 17 objets identiques sur 18, ce qui distingue un effet numérique résiduel du problème de réglage après rechargement. Sur la validation officielle, le modèle FP32 corrigé retrouve 6/7 en Exact Match.
+
 ## Présentation orale de trois minutes
 
 « Mon travail porte sur l’adaptation de Qwen2.5-1.5B-Instruct à une tâche de gestion de tâches. Le modèle reçoit une description en français et doit produire trois valeurs dans un objet JSON. La catégorie décrit la nature de la tâche, la priorité exprime son urgence et le booléen indique si elle bloque le travail.

@@ -22,10 +22,12 @@ notebooks/
   02_fine_tuning_lora.ipynb
   03_evaluation_comparaison.ipynb
   04_merge_model.ipynb
-results/                     Fichiers produits pendant l'exécution
+results/                     Résultats historiques et synthèses publiées
 models/
-  lora_adapter/              Adaptateur produit par 02
-  merged_model/              Modèle autonome produit par 04
+  <experience>/
+    lora_adapter/            Adaptateur produit par 02
+    merged_model/            Modèle autonome FP32 produit par 04
+    results/                 Rapports complets de l'expérience
 ANALYSE_DONNEES.md
 PREPARATION_ORALE.md
 AUDIT.md
@@ -35,20 +37,20 @@ Les bibliothèques sont PyTorch, Transformers, Datasets, TRL, PEFT, Accelerate, 
 
 ## Reproduire le TP dans Colab
 
-1. Créer `Mon Drive/qwen-lora-task-classification`. Y déposer le dossier `notebooks`, `classification.py`, `requirements.txt` ainsi que les fichiers originaux `train.jsonl` et `val.jsonl` récupérés auprès du professeur. Prévoir de la place pour le modèle fusionné, dont les poids occupent environ 3 Go en 16 bits.
+1. Créer `Mon Drive/qwen-lora-task-classification`. Y déposer le dossier `notebooks`, `classification.py`, `requirements.txt` ainsi que les fichiers originaux `train.jsonl` et `val.jsonl` récupérés auprès du professeur. Prévoir environ 7 Go de place dans Drive pour les poids FP32 et l'adaptateur. Les quatre notebooks doivent utiliser le même nom d'expérience.
 2. Ouvrir le notebook 01 dans Colab. Choisir **Exécution → Modifier le type d'environnement d'exécution → GPU**. Exécuter les cellules dans l'ordre et autoriser le montage de Drive pour ce dossier de travail. En cas de demande de redémarrage après l'installation, redémarrer puis reprendre depuis la première cellule.
-3. Exécuter 02 dans une nouvelle session GPU pour libérer la mémoire du modèle de base. Vérifier que le smoke test d'un pas réussit avant de lancer l'entraînement complet. Le code sélectionne BF16 si PyTorch le signale disponible, possiblement via émulation, et FP16 sinon. L'exécution consignée a utilisé BF16 sur Tesla T4.
+3. Exécuter 02 dans une nouvelle session GPU pour libérer la mémoire du modèle de base. Le smoke test doit produire une mise à jour LoRA finie avant l'entraînement complet. Le réglage par défaut utilise BF16 avec support natif et FP16 sinon. Pour reproduire le calcul historique en BF16 sur T4, sélectionner `reproduction-bf16` dans les quatre notebooks. Chaque expérience écrit dans son propre dossier `models/<experience>/`. Les rapports historiques restent dans `results/`.
 4. Exécuter 03 dans une nouvelle session. Pour conserver le même protocole, sélectionner le même type de GPU et la même version de runtime qu'en 01. Vérifier le tableau et les cas corrigés, persistants ou dégradés.
 5. Exécuter 04 dans une nouvelle session. Tester les scénarios guidés, puis modifier `description` dans la dernière cellule pour essayer une autre formulation.
 
 | Notebook | Sorties à vérifier |
 |---|---|
 | 01 | `baseline_metrics.json` et `baseline_predictions.jsonl` |
-| 02 | `training_history.json`, `training_loss.png` et `models/lora_adapter/` |
+| 02 | `training_history.json`, `training_loss.png` et le dossier `lora_adapter/` de l'expérience |
 | 03 | `finetuned_metrics.json`, `finetuned_predictions.jsonl`, `comparison.csv`, `comparison.png`, trois matrices de confusion et les transitions d'Exact Match |
-| 04 | `models/merged_model/` et `merge_checks.jsonl` pour la comparaison avant et après fusion |
+| 04 | Dossier `merged_model/` de l'expérience, empreintes et mesures de fusion dans `diagnostic_fusion.json`, détails par cas et précision |
 
-La fusion PEFT ajoute les corrections de LoRA aux poids de base. Le checkpoint fusionné se recharge indépendamment avec `AutoModelForCausalLM` et son tokenizer. [Documentation PEFT](https://huggingface.co/docs/peft/v0.16.0/en/developer_guides/lora)
+La fusion PEFT ajoute les corrections de LoRA aux poids de base. Le diagnostic compare LoRA, la fusion en mémoire et le modèle relu sur disque. Il utilise les mêmes tokens d'entrée, des préfixes communs pour mesurer les écarts de logits et les mêmes règles de génération. Il sauvegarde la version FP32 et teste les variantes FP16 et BF16 dans des dossiers temporaires. [Documentation PEFT](https://huggingface.co/docs/peft/v0.16.0/en/developer_guides/lora)
 
 ## Résultats et limites
 
@@ -70,7 +72,31 @@ Les quatre notebooks ont été exécutés sur un Tesla T4 dans Colab. Le smoke t
 
 LoRA corrige les six échecs initiaux en Exact Match. Plusieurs sorties de base sont entourées de balises Markdown, et certaines comportent des champs inattendus ou sont incomplètes. Le seul exemple où la base réussissait se dégrade après adaptation. Il s'agit d'un cas de support client où LoRA prédit `bloquant: true` contre `false` attendu. Aucun cas n'est identique en réussite ou en échec entre les deux modèles sur l'Exact Match.
 
-Le modèle fusionné a produit 11 JSON conformes sur les 11 scénarios manuels. Il a donné le même objet que LoRA sur 3 scénarios. Le rechargement autonome a donc été vérifié, et l'équivalence des générations sur ces scénarios a échoué. La fusion a été exécutée en BF16. Il faudrait une comparaison à d'autres précisions pour établir si l'arrondi explique les écarts observés.
+Dans l'essai historique en BF16, le modèle fusionné a produit 11 JSON conformes et le même objet que LoRA sur 3 des 11 scénarios. Le journal de reproduction a mis en évidence une autre source de divergence. Après rechargement, Transformers pouvait rétablir les paramètres du checkpoint Qwen, dont `do_sample=True`. Le code impose désormais le décodage glouton et enregistre ce réglage dans le checkpoint fusionné. Les écarts de logits en précision réduite se mesurent séparément. [Code de génération de Transformers 4.53.2](https://github.com/huggingface/transformers/blob/v4.53.2/src/transformers/generation/utils.py#L1591-L1670)
+
+### Reproduction et contrôle de la fusion
+
+La reproduction BF16 sur T4 a duré 101,2 s. Elle retrouve les mêmes poids LoRA et les mêmes fichiers de prédictions que l'expérience historique, vérifiés par SHA-256. La configuration PEFT reproduite référence la même révision Qwen avec une empreinte de fichier distincte. Le smoke test FP16 a ensuite produit une mise à jour finie sur T4, avec une loss de 0,4862. [Reproduction BF16](results/reproduction_bf16.json) · [Smoke test FP16](results/smoke_fp16.json)
+
+| Calcul | Même JSON, LoRA et fusion en mémoire | Écart absolu maximal de logits |
+|---|---:|---:|
+| FP32 | 18/18 | 0,000232 |
+| FP16 | 18/18 | 0,158203 |
+| BF16 | 17/18 | 1,257813 |
+
+Les 18 entrées combinent les 7 exemples officiels et les 11 scénarios. Pour chaque précision, la fusion en mémoire et sa relecture ont des logits identiques sur les 90 préfixes contrôlés. En FP32, avant le correctif, le modèle relu correspondait néanmoins à la fusion en mémoire sur seulement 8/18 objets avec les paramètres Qwen rétablis. Avec le décodage glouton forcé et les **mêmes poids FP32**, il donne les mêmes tokens et les mêmes objets que LoRA sur **18/18** entrées, dont **11/11** scénarios. L'Exact Match officiel revient de 2/7 à 6/7 et la conformité reste à 7/7. L'écart isolé en BF16 avant toute sauvegarde montre que la précision peut aussi influencer une sortie. [Diagnostic initial](results/diagnostic_fusion_avant_correctif.json) · [Contrôle FP32 corrigé](results/controle_generation_fp32.json)
+
+### Extraction tolérante sur les prédictions historiques
+
+| Contrôle, sur 7 exemples | Base | LoRA |
+|---|---:|---:|
+| Objet JSON entier extrait, avec ou sans bloc Markdown | 5 | 7 |
+| Schéma conforme après extraction | 4 | 7 |
+| Exact Match strict | 1 | 6 |
+| Exact Match après extraction | 2 | 6 |
+| Trois valeurs métier exactes, champs supplémentaires tolérés | 2 | 6 |
+
+Le format strict exige un document JSON nu et trois clés exactes. L'extraction retire uniquement un bloc Markdown complet. Le score sémantique compare les valeurs et leurs types, en tolérant les champs supplémentaires. Les règles s'appliquent aux deux séries et tous les exemples restent au dénominateur. Les calculs utilisent les prédictions historiques enregistrées. [Rapport complémentaire](results/evaluation_tolerante_historique.json)
 
 Les JSONL d'évaluation, ainsi que les transitions qui reprennent les descriptions originales, sont conservés en local et exclus de Git.
 

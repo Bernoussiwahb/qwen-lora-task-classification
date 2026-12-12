@@ -31,3 +31,19 @@
 | Environnement Python local complet | FAIL | Installation des dépendances échouée avec l'index PyPI désactivé par l'environnement. Aucun entraînement CPU lancé. |
 | Commits Git locaux | FAIL | Le bac à sable autorise la lecture de `.git` et bloque `index.lock`. Publication par commits créés sur GitHub, sans push depuis ce poste. |
 | Confidentialité des livrables publiés | PASS | Sélection de fichiers explicite, ressources du professeur et prédictions détaillées exclues, notebooks sans sorties embarquées, contrôle de motifs de secrets et chemins personnels. |
+
+## Finalisation
+
+| Contrôle | Statut | Preuve |
+|---|---|---|
+| Résultats historiques et données d'origine | PASS | Empreintes identiques, scores stricts recalculés depuis les prédictions originales. |
+| Extraction tolérante | PASS | JSON nu ou bloc Markdown complet, même règle pour les deux modèles. Tests de balises, doublons de clés et objets invalides. |
+| Détection BF16 native | PASS | Les chemins avec et sans argument `including_emulation` ont été vérifiés par substitution de l'API CUDA. Le contrôle logiciel local est distinct d'un essai d'entraînement. |
+| Récupération du runtime historique | FAIL | Colab a alloué un nouveau T4 dont le dossier de travail était vide. Les poids historiques n'étaient plus présents. |
+| Reproduction BF16 | PASS | Les 4 suites métier ont été exécutées sur T4 en une session. Entraînement de 101,2 s. SHA-256 des poids LoRA et des deux fichiers de prédictions identiques à l'historique. La configuration de l'adaptateur reproduit référence la même révision Qwen avec une empreinte distincte. |
+| Smoke test FP16 sur T4 | PASS | BF16 natif indisponible. Un pas avec mise à jour finie et loss de 0,4862. Entraînement complet FP16 non lancé. |
+| Diagnostic numérique | PASS | Trois précisions, même adaptateur et révision, tokenizer et entrées vérifiés. Logits mesurés en mode évaluation sur 90 préfixes par précision. Fusion en mémoire et après rechargement identiques sur ces logits. |
+| Contrôle du décodage FP32 | PASS | Rechargement avec l'ancien réglage `do_sample=True`, puis avec décodage glouton explicite sur les mêmes poids. Le réglage corrigé donne les mêmes tokens et objets que LoRA sur 18/18 entrées. |
+| Sauvegarde Drive de l'adaptateur | PASS | Archive de 73 912 783 octets importée et retrouvée dans Mon Drive. SHA-256 de l'archive source `439cb15bd3442a0a98dcc2392435e42d549869249082ec8be2ec7e2bb31c84cd`. SHA-256 des poids `356ec923ebdd626d12a8fbfdf08da7876164a004ae7c14c247116c675e8933a6`. |
+| Sauvegarde Drive du modèle fusionné | NOT TESTED | Le modèle FP32 a été sauvé et relu dans Colab. Les deux fragments font 4 996 670 464 et 1 178 224 960 octets. Le premier montage a retourné `credential propagation was unsuccessful`. Une cellule de copie avec comparaison des empreintes attend l'autorisation Google. |
+| Exécution dans quatre sessions distinctes avec Drive | NOT TESTED | Les cellules métier ont été exécutées dans le même runtime. Le test avec changement de runtime dépend d'un montage Drive réussi. |

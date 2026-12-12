@@ -1,0 +1,15 @@
+{
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "bf16_natif": false,
+  "precision": "torch.float16",
+  "mise_a_jour_finie": true,
+  "pas": 1,
+  "metriques": {
+    "train_runtime": 1.2374,
+    "train_samples_per_second": 1.616,
+    "train_steps_per_second": 0.808,
+    "total_flos": 2216447367168.0,
+    "train_loss": 0.4862214922904968
+  }
+}
