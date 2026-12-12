@@ -1,0 +1,57 @@
+{
+  "nombre": 7,
+  "metriques": {
+    "json_valide": 0.14285714285714285,
+    "schema_conforme": 0.14285714285714285,
+    "exact": 0.14285714285714285,
+    "accuracy_category": 0.14285714285714285,
+    "f1_macro_category": 0.14285714285714285,
+    "accuracy_priorite": 0.14285714285714285,
+    "f1_macro_priorite": 0.2222222222222222,
+    "accuracy_bloquant": 0.14285714285714285,
+    "f1_macro_bloquant": 0.14285714285714285
+  },
+  "support": {
+    "category": {
+      "developpement": 1,
+      "bug": 1,
+      "reunion": 0,
+      "redaction": 1,
+      "analyse_donnees": 1,
+      "administratif": 1,
+      "support_client": 1,
+      "autre": 1
+    },
+    "priorite": {
+      "haute": 2,
+      "moyenne": 3,
+      "basse": 2
+    },
+    "bloquant": {
+      "True": 1,
+      "False": 6
+    }
+  },
+  "protocole": {
+    "validation_sha256": "55d09844cee1631fa1d05de1824d0bd73c5dd2ff06e694dac64ebbd02ab598db",
+    "modele": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "code_sha256": "cd1635ee6248d9c98ffbea85600d121f461d3f54f7c1e4e6a2a91bc31e030373",
+    "precision": "torch.bfloat16",
+    "gpu": "Tesla T4",
+    "cuda": "13.0",
+    "versions": {
+      "torch": "2.14.1+cu130",
+      "transformers": "4.53.2",
+      "peft": "0.16.0"
+    },
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 64,
+      "num_beams": 1,
+      "eos_token_id": 151645,
+      "pad_token_id": 151643
+    }
+  },
+  "predictions_sha256": "e4d82f10922b3766e80bebdc0f60995fba2d775683739c4bd49220dd460bd68a"
+}
