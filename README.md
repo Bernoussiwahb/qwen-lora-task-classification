@@ -104,6 +104,8 @@ Les sorties non conformes comptent comme erreurs sur tous les champs. Les F1 mac
 
 ## Publication
 
+Le checkpoint FP32 autonome est sauvegardé dans `Mon Drive/qwen-lora-task-classification/models/reproduction-bf16/merged_model/`. Ce dossier privé contient les poids, le tokenizer, la configuration de décodage glouton et le manifeste `manifest_sha256.json`. Les SHA-256 des 12 fichiers correspondent au checkpoint vérifié dans Colab. Un nouveau runtime Colab a relu le modèle en FP32 depuis Drive et a produit un token en décodage glouton.
+
 Conserver les sources du professeur, les poids et les prédictions détaillées dans le dossier de travail. Le fichier `.gitignore` les exclut. Pour reproduire l'expérience depuis une copie Git, ajouter soi-même les deux JSONL à la racine. L'audit détaille l'état de la publication dans [AUDIT.md](AUDIT.md).
 
 ## Conclusion
