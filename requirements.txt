@@ -1,0 +1,10 @@
+# Dans Colab, conserver le PyTorch CUDA fourni par le runtime.
+torch>=2.4,<3
+transformers==4.53.2
+datasets==3.6.0
+peft==0.16.0
+trl==0.19.1
+accelerate==1.8.1
+pandas>=2.2,<3
+matplotlib>=3.8,<4
+scikit-learn>=1.5,<2
