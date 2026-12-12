@@ -198,13 +198,17 @@ def config_generation(tokenizer):
     from transformers import GenerationConfig
 
     return GenerationConfig(
-        **GENERATION, eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id
+        **GENERATION, bos_token_id=tokenizer.bos_token_id,
+        eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id
     )
 def generer_tokens(modele, tokenizer, entree):
     import torch
 
     with torch.inference_mode():
-        sortie = modele.generate(**entree, generation_config=config_generation(tokenizer))
+        # Transformers peut sinon rétablir les réglages Qwen après save_pretrained.
+        sortie = modele.generate(
+            **entree, generation_config=config_generation(tokenizer), use_model_defaults=False
+        )
     return sortie[0, entree["input_ids"].shape[1]:].tolist()
 
 
@@ -271,8 +275,9 @@ def protocole(chemin_validation, modele, tokenizer):
         "gpu": torch.cuda.get_device_name(),
         "cuda": torch.version.cuda,
         "versions": {nom: version(nom) for nom in ("torch", "transformers", "peft")},
-        "generation": {**GENERATION, "eos_token_id": tokenizer.eos_token_id,
-                       "pad_token_id": tokenizer.pad_token_id},
+        "generation": {**GENERATION, "use_model_defaults": False,
+                       "bos_token_id": tokenizer.bos_token_id,
+                       "eos_token_id": tokenizer.eos_token_id, "pad_token_id": tokenizer.pad_token_id},
     }
 
 
